@@ -20,5 +20,11 @@
     "repository-health",
     "contributor-experience",
     "open-source"
+  ],
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
   ]
 }

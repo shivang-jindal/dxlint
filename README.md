@@ -1,11 +1,28 @@
 # dxlint — the contributor experience linter
 
+[![ci](https://github.com/shivang-jindal/dxlint/actions/workflows/ci.yml/badge.svg)](https://github.com/shivang-jindal/dxlint/actions/workflows/ci.yml)
+
 > **Lint your repository's onboarding. Get a grade. Get a fix PR.**
 > ESLint for the thing that decides whether strangers ever contribute.
 
 **Archetype:** CLI + GitHub Action + badge · **Buzz:** 🔥🔥🔥🔥 · **Build speed:** Fast
 
 ---
+
+## Install
+
+Requires Node.js >= 20. Zero dependencies — nothing to install besides this package.
+
+```bash snipci="skip reason=install"
+npm install -g dxlint    # or: npx dxlint --help (no install)
+dxlint --help
+```
+
+## 60-second demo
+
+```bash snipci="skip reason=demo"
+node src/cli.js lint ./myrepo
+```
 
 ## The problem
 
