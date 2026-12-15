@@ -190,8 +190,12 @@ async function runLint(args, io) {
   const failOn = args.failOn ?? (args.strict ? 'warning' : 'error');
   pick(failOn, FAIL_ON, '--fail-on');
   const tier = pick(args.tier, TIERS, '--tier') ?? 'cheap';
+  if (args.baseline && args.writeBaseline) {
+    throw new UsageError('--baseline and --write-baseline are mutually exclusive');
+  }
 
   const targetArg = args.positionals[0] ?? null;
+  const target = targetArg ?? '.';
   const abs = resolveTarget(targetArg);
   const ctx = io.makeContext(abs);
   const ruleFilter = parseRuleFilter(args.rules);
@@ -209,24 +213,35 @@ async function runLint(args, io) {
     );
   }
   if (args.writeBaseline) {
-    fs.writeFileSync(
-      args.writeBaseline,
-      serializeBaseline(scan.findings, { toolVersion: TOOL_VERSION }),
-      'utf8',
-    );
+    try {
+      fs.writeFileSync(
+        args.writeBaseline,
+        serializeBaseline(scan.findings, { toolVersion: TOOL_VERSION, target }),
+        'utf8',
+      );
+    } catch (err) {
+      throw new UsageError(`cannot write baseline to ${args.writeBaseline}: ${err.message}`);
+    }
     io.stderr.write(
       `dxlint: baseline written to ${args.writeBaseline} (${scan.findings.length} finding(s))\n`,
     );
     return 0;
   }
   if (args.baseline) {
-    let baselineSet;
+    let loaded;
     try {
-      baselineSet = loadBaseline(fs.readFileSync(args.baseline, 'utf8'), args.baseline);
+      loaded = loadBaseline(fs.readFileSync(args.baseline, 'utf8'), args.baseline);
     } catch (err) {
       throw new UsageError(err.message);
     }
-    const filtered = filterScan(scan, baselineSet);
+    // A baseline from another repository silently hides real findings
+    // (review finding): refuse it unless the target matches.
+    if (loaded.target !== null && path.resolve(loaded.target) !== path.resolve(target)) {
+      throw new UsageError(
+        `baseline ${args.baseline} was generated for "${loaded.target}", not "${target}" — regenerate it or lint the original target`,
+      );
+    }
+    const filtered = filterScan(scan, loaded.entries);
     if (filtered.suppressed > 0) {
       io.stderr.write(`dxlint: ${filtered.suppressed} finding(s) suppressed by baseline\n`);
     }
@@ -234,7 +249,7 @@ async function runLint(args, io) {
   }
   const grade = computeGrade(scan.results);
   const report = buildReport({
-    target: targetArg ?? '.',
+    target,
     tier,
     toolVersion: TOOL_VERSION,
     scan,
@@ -262,6 +277,9 @@ async function runLint(args, io) {
 }
 
 async function runFix(args, io) {
+  if (args.baseline || args.writeBaseline) {
+    throw new UsageError('--baseline/--write-baseline are only supported by lint, not fix');
+  }
   const dryRun = !args.apply;
   const targetArg = args.positionals[0] ?? null;
   const abs = resolveTarget(targetArg);

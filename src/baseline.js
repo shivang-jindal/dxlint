@@ -37,11 +37,14 @@ export function loadBaseline(text, file = 'baseline') {
   if (!data || data.version !== BASELINE_VERSION || !Array.isArray(data.entries)) {
     throw new Error(`${file}: not a dxlint baseline (expected version ${BASELINE_VERSION} with an entries array)`);
   }
-  return indexBaseline(data.entries);
+  return {
+    entries: indexBaseline(data.entries),
+    target: typeof data.target === 'string' ? data.target : null,
+  };
 }
 
 /** Serialize the current findings as a baseline document (deduped, sorted). */
-export function serializeBaseline(findings, { toolVersion = null, now = null } = {}) {
+export function serializeBaseline(findings, { toolVersion = null, target = null } = {}) {
   const byFingerprint = new Map();
   for (const f of findings ?? []) {
     const fp = fingerprint(f);
@@ -54,12 +57,14 @@ export function serializeBaseline(findings, { toolVersion = null, now = null } =
       message: f.message,
     });
   }
-  const entries = [...byFingerprint.values()].sort((a, b) => a.fingerprint.localeCompare(b.fingerprint));
+  // Plain code-unit sort: localeCompare would make the file depend on the
+  // machine's locale, and the baseline is meant to be committed and diffed.
+  const entries = [...byFingerprint.values()].sort((a, b) => (a.fingerprint < b.fingerprint ? -1 : a.fingerprint > b.fingerprint ? 1 : 0));
   const doc = {
     version: BASELINE_VERSION,
     tool: 'dxlint',
     toolVersion,
-    generatedAt: now ?? new Date().toISOString(),
+    target,
     entries,
   };
   return `${JSON.stringify(doc, null, 2)}\n`;
