@@ -42,12 +42,16 @@ describe('baseline unit', () => {
   });
 
   test('serialize -> load roundtrip suppresses the same findings', () => {
-    const text = serializeBaseline([FINDING, { ...FINDING }], { toolVersion: '0.1.0', now: 'T' });
+    const text = serializeBaseline([FINDING, { ...FINDING }], { toolVersion: '0.1.0', target: 'repo-a' });
     const doc = JSON.parse(text);
     assert.equal(doc.version, BASELINE_VERSION);
     assert.equal(doc.entries.length, 1, 'duplicate fingerprints are stored once');
-    const set = loadBaseline(text, 'baseline.json');
-    assert.ok(set.has('community/license|LICENSE'));
+    assert.equal(doc.target, 'repo-a');
+    const loaded = loadBaseline(text, 'baseline.json');
+    assert.equal(loaded.target, 'repo-a');
+    assert.ok(loaded.entries.has('community/license|LICENSE'));
+    // deterministic: the same findings serialize to the same bytes
+    assert.equal(text, serializeBaseline([FINDING], { toolVersion: '0.1.0', target: 'repo-a' }));
   });
 
   test('loadBaseline rejects non-baseline and broken JSON with the file name', () => {
@@ -109,6 +113,46 @@ describe('baseline cli', () => {
       const res = run([MIXED, '--baseline', file]);
       assert.equal(res.status, 2);
       assert.match(res.stderr, /not a dxlint baseline/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a baseline from another target is refused (never silently applied)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dxlint-baseline-'));
+    const file = path.join(dir, 'other.json');
+    try {
+      const partial = path.join(BASE, 'test', 'fixtures', 'golden', 'partial');
+      const write = run([MIXED, '--write-baseline', file]);
+      assert.equal(write.status, 0, write.stderr);
+      const res = run([partial, '--baseline', file]);
+      assert.equal(res.status, 2);
+      assert.match(res.stderr, /was generated for/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('--baseline and --write-baseline together are rejected; write errors are clean', () => {
+    const together = run([MIXED, '--baseline', 'x.json', '--write-baseline', 'y.json']);
+    assert.equal(together.status, 2);
+    assert.match(together.stderr, /mutually exclusive/);
+
+    const missingDir = path.join(os.tmpdir(), `dxlint-missing-${Date.now()}`, 'b.json');
+    const res = run([MIXED, '--write-baseline', missingDir]);
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /cannot write baseline/);
+    assert.doesNotMatch(res.stderr, /internal error/);
+  });
+
+  test('regenerating a baseline is byte-identical', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dxlint-baseline-'));
+    const a = path.join(dir, 'a.json');
+    const b = path.join(dir, 'b.json');
+    try {
+      assert.equal(run([MIXED, '--write-baseline', a]).status, 0);
+      assert.equal(run([MIXED, '--write-baseline', b]).status, 0);
+      assert.equal(fs.readFileSync(a, 'utf8'), fs.readFileSync(b, 'utf8'));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
