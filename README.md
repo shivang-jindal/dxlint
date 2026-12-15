@@ -269,3 +269,14 @@ dxlint ./myrepo --write-baseline .dxlint-baseline.json
 Entries are keyed by `ruleId|path`, so line shifts and message edits do not
 invalidate the baseline. Suppressed findings are reported on stderr, never
 silently dropped.
+
+## SARIF output
+
+For GitHub code scanning (or any SARIF viewer):
+
+```bash
+dxlint ./myrepo --format sarif --output dxlint.sarif
+```
+
+Severities map to SARIF levels (`error` ? error, `warning` ? warning,
+`info` ? note) and findings carry file/line locations.
