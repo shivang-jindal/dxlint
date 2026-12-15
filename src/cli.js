@@ -16,6 +16,7 @@ import { renderMarkdown } from './reporters/md.js';
 import { renderGithub } from './reporters/github.js';
 import { renderBadge } from './reporters/badge.js';
 import { planFixes, applyFixes } from './fix.js';
+import { loadBaseline, serializeBaseline, filterScan } from './baseline.js';
 
 const COMMANDS = ['lint', 'fix', 'explain', 'rules', 'badge'];
 const KNOWN_NOT_IMPLEMENTED = ['init', 'scan'];
@@ -57,6 +58,8 @@ Options:
   --rules <list>              comma-separated rule ids/globs; prefix ! to exclude
                               (e.g. --rules 'community/*,!community/license')
   --tier <tier>               cheap|api|container (default: cheap)
+  --baseline <file>           suppress findings recorded in a baseline file
+  --write-baseline <file>     record the current findings as a baseline, exit 0
   --apply                     (fix) write the files; without it, fix is a dry run
   --dry-run                   (fix) force a dry run (the default)
   --out <file>                (badge) output path (default: <path>/dxlint-badge.json)
@@ -90,6 +93,8 @@ function parseArgs(argv) {
     rules: null,
     tier: null,
     out: null,
+    baseline: null,
+    writeBaseline: null,
   };
   const valueFlags = {
     '--format': 'format',
@@ -98,6 +103,8 @@ function parseArgs(argv) {
     '--rules': 'rules',
     '--tier': 'tier',
     '--out': 'out',
+    '--baseline': 'baseline',
+    '--write-baseline': 'writeBaseline',
   };
   const boolFlags = {
     '--help': 'help',
@@ -186,7 +193,7 @@ async function runLint(args, io) {
   const abs = resolveTarget(targetArg);
   const ctx = io.makeContext(abs);
   const ruleFilter = parseRuleFilter(args.rules);
-  const scan = await runScan({
+  let scan = await runScan({
     rules: ALL_RULES,
     ctx,
     tier,
@@ -198,6 +205,30 @@ async function runLint(args, io) {
     io.stderr.write(
       `dxlint: --rules matched no rules (${ruleFilter.include.join(', ')}) — nothing was linted\n`,
     );
+  }
+  if (args.writeBaseline) {
+    fs.writeFileSync(
+      args.writeBaseline,
+      serializeBaseline(scan.findings, { toolVersion: TOOL_VERSION }),
+      'utf8',
+    );
+    io.stderr.write(
+      `dxlint: baseline written to ${args.writeBaseline} (${scan.findings.length} finding(s))\n`,
+    );
+    return 0;
+  }
+  if (args.baseline) {
+    let baselineSet;
+    try {
+      baselineSet = loadBaseline(fs.readFileSync(args.baseline, 'utf8'), args.baseline);
+    } catch (err) {
+      throw new UsageError(err.message);
+    }
+    const filtered = filterScan(scan, baselineSet);
+    if (filtered.suppressed > 0) {
+      io.stderr.write(`dxlint: ${filtered.suppressed} finding(s) suppressed by baseline\n`);
+    }
+    scan = filtered;
   }
   const grade = computeGrade(scan.results);
   const report = buildReport({
