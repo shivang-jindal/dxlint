@@ -40,19 +40,47 @@ export function detectSpdx(text) {
   return null;
 }
 
-/** Split an SPDX expression like "(MIT OR Apache-2.0)" into identifier tokens. */
+/** Split an SPDX expression into identifier tokens (AND/OR/WITH all delimit). */
 export function spdxTokens(expression) {
   if (typeof expression !== 'string') return [];
   return expression
     .replace(/[()]/g, ' ')
-    .split(/\s+(?:OR|AND)\s+/i)
+    .split(/\s+(?:OR|AND|WITH)\s+/i)
     .map((s) => s.trim())
     .filter((s) => /^[A-Za-z0-9.+-]+$/.test(s));
 }
 
-function looksLikeSpdx(expression) {
-  const toks = spdxTokens(expression);
-  return toks.length > 0 && toks.join(' ') === String(expression).replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+/**
+ * Is this a plausible SPDX expression? Accepts identifiers combined with
+ * AND/OR/WITH and parentheses. The old implementation compared the token list
+ * against the raw string, so every *compound* expression ("MIT OR Apache-2.0")
+ * was rejected as "not an SPDX identifier".
+ */
+export function looksLikeSpdx(expression) {
+  if (typeof expression !== 'string' || !expression.trim()) return false;
+  const parts = expression.replace(/[()]/g, ' ').trim().split(/\s+/);
+  const isOperator = (p) => /^(AND|OR|WITH)$/i.test(p);
+  const isIdentifier = (p) => /^[A-Za-z0-9.+-]+$/.test(p);
+  let expectIdentifier = true;
+  for (const part of parts) {
+    if (isOperator(part)) {
+      if (expectIdentifier) return false; // leading or doubled operator
+      expectIdentifier = true;
+    } else if (isIdentifier(part)) {
+      if (!expectIdentifier) return false; // two identifiers in a row
+      expectIdentifier = false;
+    } else {
+      return false;
+    }
+  }
+  return !expectIdentifier; // must end on an identifier
+}
+
+/** `GPL-2.0-only` / `GPL-2.0-or-later` / `GPL-2.0+` all mean the GPL-2.0 family. */
+function spdxFamily(token) {
+  return String(token ?? '')
+    .toUpperCase()
+    .replace(/-ONLY$|-OR-LATER$|\+$/, '');
 }
 
 function readManifestLicense(ctx, manifestPath) {
@@ -88,7 +116,9 @@ What dxlint checks:
   2. Each package manifest present (package.json, pyproject.toml, Cargo.toml)
      declares a license field — only when that manifest exists.
   3. When both exist, the license text and the manifest's SPDX expression
-     agree (best-effort text detection: MIT, Apache-2.0, BSD, GPL, MPL, ISC).
+     agree (best-effort text detection: MIT, Apache-2.0, BSD, GPL, MPL, ISC;
+     compound AND/OR/WITH expressions and -only/-or-later suffixes are
+     understood).
 
 Pass example:
   LICENSE            (full MIT text)
@@ -164,8 +194,8 @@ license file.`,
         continue;
       }
       if (licensePath && detected) {
-        const tokens = spdxTokens(d.value).map((t) => t.toUpperCase());
-        if (!tokens.includes(detected.toUpperCase())) {
+        const tokens = spdxTokens(d.value).map(spdxFamily);
+        if (!tokens.includes(spdxFamily(detected))) {
           findings.push({
             severity: 'error',
             message: `The LICENSE file and ${d.path} disagree about the license`,

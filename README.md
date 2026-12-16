@@ -236,7 +236,8 @@ tier):
   with content previews); `--apply` creates only missing files (LICENSE stub
   with an SPDX note, SECURITY.md, CODE_OF_CONDUCT.md, issue/PR templates),
   never edits existing prose, never deletes, and is idempotent — a second
-  run is a no-op.
+  run is a no-op. Honors `--rules`/`--tier` so it fixes exactly the selection
+  `dxlint lint` would report (a `--rules` filter that matches nothing warns).
 - **`dxlint explain <rule-id>`** and **`dxlint rules [--format json]`** over
   the full catalog.
 - Exit codes: `0` pass · `1` findings at/above `--fail-on` · `2` usage.
@@ -246,11 +247,10 @@ tier):
 `build/fresh-clone` (needs container probes) are declared in the catalog but
 evaluate to *skipped* with a reason, are reported under "NOT EVALUATED", and
 stay out of the grade denominator — so the default run honestly reports
-`10/12 rules evaluated` at every `--tier`. Also not in v0: `sarif` format,
-baseline/ratchet (`--baseline`, `--update-baseline`), `fix --pr`, `init`,
+`10/12 rules evaluated` at every `--tier`. Also not in v0: `fix --pr`, `init`,
 the Action wrapper, and `dxlint-rule-*` plugin discovery.
 
-Tests: **87 passing** (`node --test test/`) — per-rule pass/fail fixture
+Tests: **106 passing** (`node --test test/`) — per-rule pass/fail fixture
 pairs asserting exact findings, golden grade tests (A+ / A- / coverage
 denominator cases), fix idempotence + dry-run-writes-nothing, rule-crash
 isolation, and the determinism gate (two runs → identical JSON).

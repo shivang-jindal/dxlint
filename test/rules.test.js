@@ -13,7 +13,7 @@ import {
   testClock,
 } from './helpers.js';
 import { fakeGit } from '../src/git.js';
-import { licenseRule, detectSpdx } from '../src/rules/license.js';
+import { licenseRule, detectSpdx, looksLikeSpdx } from '../src/rules/license.js';
 import { contributingRule } from '../src/rules/contributing.js';
 import { codeOfConductRule } from '../src/rules/code-of-conduct.js';
 import { securityRule } from '../src/rules/security.js';
@@ -175,6 +175,48 @@ describe('edge cases (synthetic temp repos)', () => {
     assert.equal(detectSpdx('GNU GENERAL PUBLIC LICENSE\nVersion 3'), 'GPL-3.0');
     assert.equal(detectSpdx(''), null);
     assert.equal(detectSpdx('all rights reserved, proprietary'), null);
+  });
+
+  test('license: compound SPDX expressions are valid and match a component', async (t) => {
+    const root = makeRepo(t, {
+      'package.json': JSON.stringify({ name: 'x', license: 'MIT OR Apache-2.0' }),
+      LICENSE: 'MIT License\n\nPermission is hereby granted, free of charge, to any person…\n',
+    });
+    const scan = await scanRule(licenseRule, root);
+    assertFindings(scan.findings, []);
+  });
+
+  test('license: -only / -or-later suffixes match the detected license family', async (t) => {
+    const root = makeRepo(t, {
+      'package.json': JSON.stringify({ name: 'x', license: 'GPL-2.0-only' }),
+      LICENSE: 'GNU GENERAL PUBLIC LICENSE\nVersion 2, June 1991\n',
+    });
+    const scan = await scanRule(licenseRule, root);
+    assertFindings(scan.findings, []);
+  });
+
+  test('license: WITH expressions validate (no bogus SPDX warning)', async (t) => {
+    const root = makeRepo(t, {
+      'package.json': JSON.stringify({
+        name: 'x',
+        license: 'GPL-2.0-only WITH Classpath-exception-2.0',
+      }),
+    });
+    const scan = await scanRule(licenseRule, root);
+    // No LICENSE → exactly the missing-license error; the expression is fine.
+    assertFindings(scan.findings, [{ severity: 'error', message: 'no LICENSE file' }]);
+  });
+
+  test('looksLikeSpdx accepts compound expressions and rejects prose', () => {
+    assert.equal(looksLikeSpdx('MIT'), true);
+    assert.equal(looksLikeSpdx('MIT OR Apache-2.0'), true);
+    assert.equal(looksLikeSpdx('(MIT AND Apache-2.0)'), true);
+    assert.equal(looksLikeSpdx('GPL-2.0-only WITH Classpath-exception-2.0'), true);
+    assert.equal(looksLikeSpdx('MIT OR'), false);
+    assert.equal(looksLikeSpdx('OR MIT'), false);
+    assert.equal(looksLikeSpdx('MIT License'), false);
+    assert.equal(looksLikeSpdx(''), false);
+    assert.equal(looksLikeSpdx(null), false);
   });
 
   test('contributing: stale file (mtime) yields exactly one warning', async (t) => {

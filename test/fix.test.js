@@ -204,6 +204,24 @@ describe('dxlint fix', () => {
     assert.deepEqual(created, ['a/b.md']);
     assert.deepEqual(calls, [['/nowhere', 'a/b.md', 'hi']]);
   });
+
+  test('--rules narrows what fix plans and creates', async (t) => {
+    const root = stageFixture(t, 'fixable');
+    const { code, stdout } = await fix(['--rules', 'community/security', '--apply'], root);
+    assert.equal(code, 0);
+    assert.match(stdout, /created 1 file/);
+    assert.ok(fs.existsSync(path.join(root, 'SECURITY.md')));
+    assert.equal(fs.existsSync(path.join(root, 'LICENSE')), false, 'unselected rules must not be fixed');
+    assert.equal(fs.existsSync(path.join(root, '.github/PULL_REQUEST_TEMPLATE.md')), false);
+  });
+
+  test('--rules matching nothing warns instead of silently fixing nothing', async (t) => {
+    const root = stageFixture(t, 'fixable');
+    const { code, stdout, stderr } = await fix(['--rules', 'nope/*'], root);
+    assert.equal(code, 0);
+    assert.match(stderr, /--rules matched no rules/);
+    assert.match(stdout, /nothing to do/);
+  });
 });
 
 function stderrClean(stdoutText) {

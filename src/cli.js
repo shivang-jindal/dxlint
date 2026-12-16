@@ -198,6 +198,16 @@ function targetIdentity(ctx) {
   }
 }
 
+function warnIfRulesMatchedNothing(ruleFilter, scan, io) {
+  // A typo'd --rules include (e.g. "docs/existsnce") matches nothing and the
+  // run would exit 0 having linted zero rules — say so on stderr.
+  if (ruleFilter.include.length > 0 && scan.results.length === 0) {
+    io.stderr.write(
+      `dxlint: --rules matched no rules (${ruleFilter.include.join(', ')}) — nothing was linted\n`,
+    );
+  }
+}
+
 async function runLint(args, io) {
   const format = pick(args.format, FORMATS, '--format') ?? 'terminal';
   const failOn = args.failOn ?? (args.strict ? 'warning' : 'error');
@@ -219,13 +229,7 @@ async function runLint(args, io) {
     tier,
     ruleFilter,
   });
-  // A typo'd --rules include (e.g. "docs/existsnce") matches nothing and the
-  // run would exit 0 having linted zero rules — say so on stderr.
-  if (ruleFilter.include.length > 0 && scan.results.length === 0) {
-    io.stderr.write(
-      `dxlint: --rules matched no rules (${ruleFilter.include.join(', ')}) — nothing was linted\n`,
-    );
-  }
+  warnIfRulesMatchedNothing(ruleFilter, scan, io);
   if (args.writeBaseline) {
     try {
       fs.writeFileSync(
@@ -305,7 +309,12 @@ async function runFix(args, io) {
   const targetArg = args.positionals[0] ?? null;
   const abs = resolveTarget(targetArg);
   const ctx = io.makeContext(abs);
-  const scan = await runScan({ rules: ALL_RULES, ctx, tier: 'cheap' });
+  // --rules/--tier are global options: fix must plan from the same selection
+  // lint would report, not silently fix every rule in the catalog.
+  const tier = pick(args.tier, TIERS, '--tier') ?? 'cheap';
+  const ruleFilter = parseRuleFilter(args.rules);
+  const scan = await runScan({ rules: ALL_RULES, ctx, tier, ruleFilter });
+  warnIfRulesMatchedNothing(ruleFilter, scan, io);
   const { plan, errors } = await planFixes({ scan, ctx });
 
   for (const e of errors) {
