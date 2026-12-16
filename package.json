@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@nexhigh/dxlint",
   "version": "0.1.0",
   "description": "dxlint â€” the contributor experience linter. Lint your repository's onboarding. Get a grade. Get a fix PR.",

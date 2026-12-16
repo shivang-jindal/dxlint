@@ -44,7 +44,7 @@ describe('cli basics', () => {
     assert.equal(res.status, 0);
     assert.match(res.stdout, /^dxlint \d+\.\d+\.\d+\n$/);
     const pkg = JSON.parse(fs.readFileSync(path.join(BASE, 'package.json'), 'utf8'));
-    assert.equal(pkg.name, 'dxlint');
+    assert.equal(pkg.name, '@nexhigh/dxlint');
     assert.equal(pkg.version, '0.1.0');
   });
 
