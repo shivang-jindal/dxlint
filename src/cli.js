@@ -208,6 +208,26 @@ function warnIfRulesMatchedNothing(ruleFilter, scan, io) {
   }
 }
 
+/**
+ * Canonical absolute form of a target path, used to bind a baseline written
+ * without a package identity. Relative spellings are resolved against the cwd
+ * at write time, so "." can no longer match every repository.
+ */
+function canonicalTarget(p) {
+  const abs = path.resolve(p);
+  try {
+    return fs.realpathSync.native(abs);
+  } catch {
+    return abs;
+  }
+}
+
+function sameTarget(a, b) {
+  const ca = canonicalTarget(a);
+  const cb = canonicalTarget(b);
+  return process.platform === 'win32' ? ca.toLowerCase() === cb.toLowerCase() : ca === cb;
+}
+
 async function runLint(args, io) {
   const format = pick(args.format, FORMATS, '--format') ?? 'terminal';
   const failOn = args.failOn ?? (args.strict ? 'warning' : 'error');
@@ -234,7 +254,7 @@ async function runLint(args, io) {
     try {
       fs.writeFileSync(
         args.writeBaseline,
-        serializeBaseline(scan.findings, { toolVersion: TOOL_VERSION, target, targetId }),
+        serializeBaseline(scan.findings, { toolVersion: TOOL_VERSION, target: canonicalTarget(abs), targetId }),
         'utf8',
       );
     } catch (err) {
@@ -261,9 +281,24 @@ async function runLint(args, io) {
           `baseline ${args.baseline} was generated for ${loaded.targetId ?? 'an unidentified target'}, not ${targetId ?? 'this one'} — regenerate it or lint the original target`,
         );
       }
-    } else if (loaded.target !== null && path.resolve(loaded.target) !== path.resolve(target)) {
-      throw new UsageError(
-        `baseline ${args.baseline} was generated for "${loaded.target}", not "${target}" — regenerate it or lint the original target`,
+    } else if (loaded.target !== null) {
+      if (!path.isAbsolute(loaded.target)) {
+        // Pre-canonicalisation baselines stored the raw positional (".").
+        // It cannot be verified against this repository, but refusing old
+        // files outright would break every existing baseline: warn and apply.
+        io.stderr.write(
+          `dxlint: baseline ${args.baseline} records the relative target "${loaded.target}" and cannot be verified against this repository — regenerate it with --write-baseline to bind it\n`,
+        );
+      } else if (!sameTarget(loaded.target, abs)) {
+        throw new UsageError(
+          `baseline ${args.baseline} was generated for "${loaded.target}", not "${abs}" — regenerate it or lint the original target`,
+        );
+      }
+    } else {
+      // Version-1 files may predate any target binding: keep them working,
+      // but say that the identity could not be checked.
+      io.stderr.write(
+        `dxlint: baseline ${args.baseline} records no target and cannot be verified against this repository — regenerate it with --write-baseline to bind it\n`,
       );
     }
     const filtered = filterScan(scan, loaded.entries);

@@ -24,6 +24,10 @@ function run(args) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', cwd: BASE });
 }
 
+function runIn(cwd, args) {
+  return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', cwd });
+}
+
 const FINDING = {
   ruleId: 'community/license',
   severity: 'error',
@@ -158,6 +162,72 @@ describe('baseline cli', () => {
       assert.equal(run([MIXED, '--write-baseline', a]).status, 0);
       assert.equal(run([MIXED, '--write-baseline', b]).status, 0);
       assert.equal(fs.readFileSync(a, 'utf8'), fs.readFileSync(b, 'utf8'));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a relative target is resolved once, so the baseline cannot follow to another repo', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dxlint-baseline-'));
+    const a = path.join(dir, 'a');
+    const b = path.join(dir, 'b');
+    const PARTIAL = path.join(BASE, 'test', 'fixtures', 'golden', 'partial');
+    try {
+      fs.cpSync(PARTIAL, a, { recursive: true });
+      fs.cpSync(PARTIAL, b, { recursive: true });
+      const file = path.join(dir, 'rel.json');
+      // Written as "." from inside a, applied as "." from inside b: the old
+      // code compared path.resolve(".") on both sides and suppressed b's findings.
+      assert.equal(runIn(a, ['.', '--write-baseline', file]).status, 0);
+      assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).target, fs.realpathSync.native(a));
+      const res = runIn(b, ['.', '--baseline', file]);
+      assert.equal(res.status, 2, res.stderr);
+      assert.match(res.stderr, /was generated for/);
+      assert.doesNotMatch(res.stderr, /suppressed by baseline/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('the same repo addressed relatively and absolutely still matches', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dxlint-baseline-'));
+    const repo = path.join(dir, 'repo');
+    const PARTIAL = path.join(BASE, 'test', 'fixtures', 'golden', 'partial');
+    try {
+      fs.cpSync(PARTIAL, repo, { recursive: true });
+      const file = path.join(dir, 'rel.json');
+      assert.equal(runIn(repo, ['.', '--write-baseline', file]).status, 0);
+      const res = runIn(BASE, [repo, '--baseline', file]);
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(res.stderr, /suppressed by baseline/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a legacy baseline with a relative target warns but is still applied', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dxlint-baseline-'));
+    const repo = path.join(dir, 'repo');
+    const PARTIAL = path.join(BASE, 'test', 'fixtures', 'golden', 'partial');
+    try {
+      fs.cpSync(PARTIAL, repo, { recursive: true });
+      const file = path.join(dir, 'legacy.json');
+      assert.equal(runIn(repo, ['.', '--write-baseline', file]).status, 0);
+      const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+      doc.target = '.'; // what pre-canonicalisation versions wrote
+      fs.writeFileSync(file, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
+      const res = runIn(repo, ['.', '--baseline', file]);
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(res.stderr, /cannot be verified/);
+      assert.match(res.stderr, /suppressed by baseline/);
+
+      // Even older files carry no target at all: warn, still apply.
+      const bare = path.join(dir, 'bare.json');
+      fs.writeFileSync(bare, `${JSON.stringify({ version: 1, entries: doc.entries }, null, 2)}\n`, 'utf8');
+      const bareRes = runIn(repo, ['.', '--baseline', bare]);
+      assert.equal(bareRes.status, 0, bareRes.stderr);
+      assert.match(bareRes.stderr, /records no target/);
+      assert.match(bareRes.stderr, /suppressed by baseline/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

@@ -267,10 +267,13 @@ dxlint ./myrepo --write-baseline .dxlint-baseline.json
 ```
 
 Entries are keyed by `ruleId|path`, so line shifts and message edits do not
-invalidate the baseline. A baseline records the target it was generated for and
-is refused when applied to a different repository. Regenerating it is
-byte-identical when nothing changed, so it diffs cleanly. Suppressed findings
-are reported on stderr, never silently dropped.
+invalidate the baseline. A baseline records the target it was generated for
+(its npm package name when it has one, otherwise the canonical absolute path)
+and is refused when applied to a different repository. Baselines written by
+older versions with a bare relative target cannot be verified: they still
+apply, with a warning on stderr telling you to regenerate them. Regenerating a
+baseline is byte-identical when nothing changed, so it diffs cleanly.
+Suppressed findings are reported on stderr, never silently dropped.
 
 ## SARIF output
 
