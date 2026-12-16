@@ -16,6 +16,7 @@ import { renderMarkdown } from './reporters/md.js';
 import { renderGithub } from './reporters/github.js';
 import { renderBadge } from './reporters/badge.js';
 import { planFixes, applyFixes } from './fix.js';
+import { loadBaseline, serializeBaseline, filterScan } from './baseline.js';
 
 const COMMANDS = ['lint', 'fix', 'explain', 'rules', 'badge'];
 const KNOWN_NOT_IMPLEMENTED = ['init', 'scan'];
@@ -57,6 +58,8 @@ Options:
   --rules <list>              comma-separated rule ids/globs; prefix ! to exclude
                               (e.g. --rules 'community/*,!community/license')
   --tier <tier>               cheap|api|container (default: cheap)
+  --baseline <file>           suppress findings recorded in a baseline file
+  --write-baseline <file>     record the current findings as a baseline, exit 0
   --apply                     (fix) write the files; without it, fix is a dry run
   --dry-run                   (fix) force a dry run (the default)
   --out <file>                (badge) output path (default: <path>/dxlint-badge.json)
@@ -90,6 +93,8 @@ function parseArgs(argv) {
     rules: null,
     tier: null,
     out: null,
+    baseline: null,
+    writeBaseline: null,
   };
   const valueFlags = {
     '--format': 'format',
@@ -98,6 +103,8 @@ function parseArgs(argv) {
     '--rules': 'rules',
     '--tier': 'tier',
     '--out': 'out',
+    '--baseline': 'baseline',
+    '--write-baseline': 'writeBaseline',
   };
   const boolFlags = {
     '--help': 'help',
@@ -176,17 +183,35 @@ function exitCodeFor(findings, failOn) {
   return findings.some((f) => SEVERITY_RANK[f.severity] >= threshold) ? 1 : 0;
 }
 
+/**
+ * Portable identity of a target: its npm package name when it has one.
+ * Absolute paths would bind a committed baseline to one machine.
+ */
+function targetIdentity(ctx) {
+  try {
+    const pkg = JSON.parse(ctx.fs.readFile('package.json') ?? 'null');
+    return pkg && typeof pkg.name === 'string' && pkg.name !== '' ? `npm:${pkg.name}` : null;
+  } catch {
+    return null;
+  }
+}
+
 async function runLint(args, io) {
   const format = pick(args.format, FORMATS, '--format') ?? 'terminal';
   const failOn = args.failOn ?? (args.strict ? 'warning' : 'error');
   pick(failOn, FAIL_ON, '--fail-on');
   const tier = pick(args.tier, TIERS, '--tier') ?? 'cheap';
+  if (args.baseline && args.writeBaseline) {
+    throw new UsageError('--baseline and --write-baseline are mutually exclusive');
+  }
 
   const targetArg = args.positionals[0] ?? null;
+  const target = targetArg ?? '.';
   const abs = resolveTarget(targetArg);
   const ctx = io.makeContext(abs);
+  const targetId = targetIdentity(ctx);
   const ruleFilter = parseRuleFilter(args.rules);
-  const scan = await runScan({
+  let scan = await runScan({
     rules: ALL_RULES,
     ctx,
     tier,
@@ -199,9 +224,51 @@ async function runLint(args, io) {
       `dxlint: --rules matched no rules (${ruleFilter.include.join(', ')}) — nothing was linted\n`,
     );
   }
+  if (args.writeBaseline) {
+    try {
+      fs.writeFileSync(
+        args.writeBaseline,
+        serializeBaseline(scan.findings, { toolVersion: TOOL_VERSION, target, targetId }),
+        'utf8',
+      );
+    } catch (err) {
+      throw new UsageError(`cannot write baseline to ${args.writeBaseline}: ${err.message}`);
+    }
+    io.stderr.write(
+      `dxlint: baseline written to ${args.writeBaseline} (${scan.findings.length} finding(s))\n`,
+    );
+    return 0;
+  }
+  if (args.baseline) {
+    let loaded;
+    try {
+      loaded = loadBaseline(fs.readFileSync(args.baseline, 'utf8'), args.baseline);
+    } catch (err) {
+      throw new UsageError(err.message);
+    }
+    // A baseline from another repository silently hides real findings
+    // (review finding). Identity is the npm package name when available, so
+    // the same repo addressed as "." or an absolute path still matches.
+    if (loaded.targetId !== null || targetId !== null) {
+      if (loaded.targetId !== targetId) {
+        throw new UsageError(
+          `baseline ${args.baseline} was generated for ${loaded.targetId ?? 'an unidentified target'}, not ${targetId ?? 'this one'} — regenerate it or lint the original target`,
+        );
+      }
+    } else if (loaded.target !== null && path.resolve(loaded.target) !== path.resolve(target)) {
+      throw new UsageError(
+        `baseline ${args.baseline} was generated for "${loaded.target}", not "${target}" — regenerate it or lint the original target`,
+      );
+    }
+    const filtered = filterScan(scan, loaded.entries);
+    if (filtered.suppressed > 0) {
+      io.stderr.write(`dxlint: ${filtered.suppressed} finding(s) suppressed by baseline\n`);
+    }
+    scan = filtered;
+  }
   const grade = computeGrade(scan.results);
   const report = buildReport({
-    target: targetArg ?? '.',
+    target,
     tier,
     toolVersion: TOOL_VERSION,
     scan,
@@ -227,6 +294,9 @@ async function runLint(args, io) {
 }
 
 async function runFix(args, io) {
+  if (args.baseline || args.writeBaseline) {
+    throw new UsageError('--baseline/--write-baseline are only supported by lint, not fix');
+  }
   const dryRun = !args.apply;
   const targetArg = args.positionals[0] ?? null;
   const abs = resolveTarget(targetArg);

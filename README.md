@@ -254,3 +254,20 @@ Tests: **87 passing** (`node --test test/`) — per-rule pass/fail fixture
 pairs asserting exact findings, golden grade tests (A+ / A- / coverage
 denominator cases), fix idempotence + dry-run-writes-nothing, rule-crash
 isolation, and the determinism gate (two runs → identical JSON).
+
+## Adopting dxlint in an existing repo
+
+Freeze today's findings, then fail only on new ones:
+
+```bash
+dxlint ./myrepo --write-baseline .dxlint-baseline.json   # record, exit 0
+dxlint ./myrepo --baseline .dxlint-baseline.json         # now exits 0
+# fix things, then shrink the baseline:
+dxlint ./myrepo --write-baseline .dxlint-baseline.json
+```
+
+Entries are keyed by `ruleId|path`, so line shifts and message edits do not
+invalidate the baseline. A baseline records the target it was generated for and
+is refused when applied to a different repository. Regenerating it is
+byte-identical when nothing changed, so it diffs cleanly. Suppressed findings
+are reported on stderr, never silently dropped.
