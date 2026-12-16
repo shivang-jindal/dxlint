@@ -14,13 +14,14 @@ import { buildReport, renderJson } from './reporters/json.js';
 import { renderTerminal } from './reporters/terminal.js';
 import { renderMarkdown } from './reporters/md.js';
 import { renderGithub } from './reporters/github.js';
+import { renderSarif } from './reporters/sarif.js';
 import { renderBadge } from './reporters/badge.js';
 import { planFixes, applyFixes } from './fix.js';
 import { loadBaseline, serializeBaseline, filterScan } from './baseline.js';
 
 const COMMANDS = ['lint', 'fix', 'explain', 'rules', 'badge'];
 const KNOWN_NOT_IMPLEMENTED = ['init', 'scan'];
-const FORMATS = ['terminal', 'json', 'md', 'github'];
+const FORMATS = ['terminal', 'json', 'md', 'github', 'sarif'];
 const TIERS = ['cheap', 'api', 'container'];
 const FAIL_ON = ['error', 'warning', 'info', 'none'];
 const SEVERITY_RANK = { info: 1, warning: 2, error: 3 };
@@ -49,9 +50,10 @@ Usage:
   dxlint badge [path] [--out f]   write a Shields.io badge JSON file
 
 Options:
-  --format terminal|json|md|github
+  --format terminal|json|md|github|sarif
                               report format (default: terminal; github emits
-                              Actions workflow-command annotations)
+                              Actions workflow-command annotations; sarif is
+                              SARIF 2.1.0 for code scanning upload)
   --output <file>             write the report to a file instead of stdout
   --fail-on <severity>        error|warning|info|none (default: error)
   --strict                    shorthand for --fail-on warning
@@ -282,7 +284,9 @@ async function runLint(args, io) {
         ? renderMarkdown(report)
         : format === 'github'
           ? renderGithub(report)
-          : renderTerminal(report);
+          : format === 'sarif'
+            ? renderSarif(report)
+            : renderTerminal(report);
 
   if (args.output) {
     fs.writeFileSync(args.output, text, 'utf8');

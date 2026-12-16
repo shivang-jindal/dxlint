@@ -271,3 +271,14 @@ invalidate the baseline. A baseline records the target it was generated for and
 is refused when applied to a different repository. Regenerating it is
 byte-identical when nothing changed, so it diffs cleanly. Suppressed findings
 are reported on stderr, never silently dropped.
+
+## SARIF output
+
+For GitHub code scanning (or any SARIF viewer):
+
+```bash
+dxlint ./myrepo --format sarif --output dxlint.sarif
+```
+
+Severities map to SARIF levels (`error` ? error, `warning` ? warning,
+`info` ? note) and findings carry file/line locations.
