@@ -40,11 +40,12 @@ export function loadBaseline(text, file = 'baseline') {
   return {
     entries: indexBaseline(data.entries),
     target: typeof data.target === 'string' ? data.target : null,
+    targetId: typeof data.targetId === 'string' ? data.targetId : null,
   };
 }
 
 /** Serialize the current findings as a baseline document (deduped, sorted). */
-export function serializeBaseline(findings, { toolVersion = null, target = null } = {}) {
+export function serializeBaseline(findings, { toolVersion = null, target = null, targetId = null } = {}) {
   const byFingerprint = new Map();
   for (const f of findings ?? []) {
     const fp = fingerprint(f);
@@ -65,6 +66,7 @@ export function serializeBaseline(findings, { toolVersion = null, target = null 
     tool: 'dxlint',
     toolVersion,
     target,
+    targetId,
     entries,
   };
   return `${JSON.stringify(doc, null, 2)}\n`;

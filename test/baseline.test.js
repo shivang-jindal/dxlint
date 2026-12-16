@@ -42,16 +42,18 @@ describe('baseline unit', () => {
   });
 
   test('serialize -> load roundtrip suppresses the same findings', () => {
-    const text = serializeBaseline([FINDING, { ...FINDING }], { toolVersion: '0.1.0', target: 'repo-a' });
+    const text = serializeBaseline([FINDING, { ...FINDING }], { toolVersion: '0.1.0', target: 'repo-a', targetId: 'npm:repo-a' });
     const doc = JSON.parse(text);
     assert.equal(doc.version, BASELINE_VERSION);
     assert.equal(doc.entries.length, 1, 'duplicate fingerprints are stored once');
     assert.equal(doc.target, 'repo-a');
+    assert.equal(doc.targetId, 'npm:repo-a');
     const loaded = loadBaseline(text, 'baseline.json');
     assert.equal(loaded.target, 'repo-a');
+    assert.equal(loaded.targetId, 'npm:repo-a');
     assert.ok(loaded.entries.has('community/license|LICENSE'));
     // deterministic: the same findings serialize to the same bytes
-    assert.equal(text, serializeBaseline([FINDING], { toolVersion: '0.1.0', target: 'repo-a' }));
+    assert.equal(text, serializeBaseline([FINDING], { toolVersion: '0.1.0', target: 'repo-a', targetId: 'npm:repo-a' }));
   });
 
   test('loadBaseline rejects non-baseline and broken JSON with the file name', () => {
@@ -128,6 +130,9 @@ describe('baseline cli', () => {
       const res = run([partial, '--baseline', file]);
       assert.equal(res.status, 2);
       assert.match(res.stderr, /was generated for/);
+      // Same repo, different spelling of the target: accepted via package identity.
+      const same = run([path.resolve(MIXED), '--baseline', file]);
+      assert.equal(same.status, 0, same.stderr);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

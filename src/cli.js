@@ -183,6 +183,19 @@ function exitCodeFor(findings, failOn) {
   return findings.some((f) => SEVERITY_RANK[f.severity] >= threshold) ? 1 : 0;
 }
 
+/**
+ * Portable identity of a target: its npm package name when it has one.
+ * Absolute paths would bind a committed baseline to one machine.
+ */
+function targetIdentity(ctx) {
+  try {
+    const pkg = JSON.parse(ctx.fs.readFile('package.json') ?? 'null');
+    return pkg && typeof pkg.name === 'string' && pkg.name !== '' ? `npm:${pkg.name}` : null;
+  } catch {
+    return null;
+  }
+}
+
 async function runLint(args, io) {
   const format = pick(args.format, FORMATS, '--format') ?? 'terminal';
   const failOn = args.failOn ?? (args.strict ? 'warning' : 'error');
@@ -196,6 +209,7 @@ async function runLint(args, io) {
   const target = targetArg ?? '.';
   const abs = resolveTarget(targetArg);
   const ctx = io.makeContext(abs);
+  const targetId = targetIdentity(ctx);
   const ruleFilter = parseRuleFilter(args.rules);
   let scan = await runScan({
     rules: ALL_RULES,
@@ -214,7 +228,7 @@ async function runLint(args, io) {
     try {
       fs.writeFileSync(
         args.writeBaseline,
-        serializeBaseline(scan.findings, { toolVersion: TOOL_VERSION, target }),
+        serializeBaseline(scan.findings, { toolVersion: TOOL_VERSION, target, targetId }),
         'utf8',
       );
     } catch (err) {
@@ -233,8 +247,15 @@ async function runLint(args, io) {
       throw new UsageError(err.message);
     }
     // A baseline from another repository silently hides real findings
-    // (review finding): refuse it unless the target matches.
-    if (loaded.target !== null && path.resolve(loaded.target) !== path.resolve(target)) {
+    // (review finding). Identity is the npm package name when available, so
+    // the same repo addressed as "." or an absolute path still matches.
+    if (loaded.targetId !== null || targetId !== null) {
+      if (loaded.targetId !== targetId) {
+        throw new UsageError(
+          `baseline ${args.baseline} was generated for ${loaded.targetId ?? 'an unidentified target'}, not ${targetId ?? 'this one'} — regenerate it or lint the original target`,
+        );
+      }
+    } else if (loaded.target !== null && path.resolve(loaded.target) !== path.resolve(target)) {
       throw new UsageError(
         `baseline ${args.baseline} was generated for "${loaded.target}", not "${target}" — regenerate it or lint the original target`,
       );
