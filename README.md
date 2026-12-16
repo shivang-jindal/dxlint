@@ -1,20 +1,20 @@
-# dxlint — the contributor experience linter
+﻿# dxlint â€” the contributor experience linter
 
 [![ci](https://github.com/shivang-jindal/dxlint/actions/workflows/ci.yml/badge.svg)](https://github.com/shivang-jindal/dxlint/actions/workflows/ci.yml)
 
 > **Lint your repository's onboarding. Get a grade. Get a fix PR.**
 > ESLint for the thing that decides whether strangers ever contribute.
 
-**Archetype:** CLI + GitHub Action + badge · **Buzz:** 🔥🔥🔥🔥 · **Build speed:** Fast
+**Archetype:** CLI + GitHub Action + badge Â· **Buzz:** ðŸ”¥ðŸ”¥ðŸ”¥ðŸ”¥ Â· **Build speed:** Fast
 
 ---
 
 ## Install
 
-Requires Node.js >= 20. Zero dependencies — nothing to install besides this package.
+Requires Node.js >= 20. Zero dependencies â€” nothing to install besides this package.
 
 ```bash snipci="skip reason=install"
-npm install -g dxlint    # or: npx dxlint --help (no install)
+npm install -g dxlint    # or: npx @nexhigh/dxlint --help (no install)
 dxlint --help
 ```
 
@@ -29,40 +29,40 @@ node src/cli.js lint ./myrepo
 Open source has a leaking-bucket problem and nobody measures it. A well-meaning
 newcomer:
 
-1. lands on the README → quickstart is 3 years stale
-2. clones → `npm test` fails on a fresh machine
-3. reads CONTRIBUTING → it's a wall of text with no "where do I start?"
-4. opens a PR → CI takes 47 minutes, then nobody reviews for 3 weeks
+1. lands on the README â†’ quickstart is 3 years stale
+2. clones â†’ `npm test` fails on a fresh machine
+3. reads CONTRIBUTING â†’ it's a wall of text with no "where do I start?"
+4. opens a PR â†’ CI takes 47 minutes, then nobody reviews for 3 weeks
 5. leaves. Silently. You never get the data point.
 
 Maintainers can't see any of this. Coverage has a percentage, security has
-audits, dependencies have bots — **contributor experience has nothing.**
+audits, dependencies have bots â€” **contributor experience has nothing.**
 
 ## The idea
 
 ```bash
 $ dxlint ./myrepo
-  CONTRIBUTING.md exists                      ✅
-  README quickstart runs (fresh clone)        ✅  42s
-  npm test passes from clean checkout         ❌  missing devDependency
-  CI feedback < 10 min                        ⚠️  p50 = 34 min
-  good first issue exists & is < 90d stale    ❌  oldest is 411 days
-  Issue + PR templates                        ✅
-  Median first response on PRs                ⚠️  11 days
-  SECURITY.md                                 ❌
+  CONTRIBUTING.md exists                      âœ…
+  README quickstart runs (fresh clone)        âœ…  42s
+  npm test passes from clean checkout         âŒ  missing devDependency
+  CI feedback < 10 min                        âš ï¸  p50 = 34 min
+  good first issue exists & is < 90d stale    âŒ  oldest is 411 days
+  Issue + PR templates                        âœ…
+  Median first response on PRs                âš ï¸  11 days
+  SECURITY.md                                 âŒ
 
-  Grade: C+    → dxlint fix  (opens a PR with 4 mechanical fixes)
-  → JSON + badge + full report at dxlint.report
+  Grade: C+    â†’ dxlint fix  (opens a PR with 4 mechanical fixes)
+  â†’ JSON + badge + full report at dxlint.report
 ```
 
 ~30 rules, grouped: **docs**, **build**, **ci**, **triage**, **community**.
 Each rule is deterministic, documented, and has an auto-fix where one exists.
 `dxlint fix` opens a PR with only mechanical changes (templates, labels, badges,
-broken quickstart) — never opinionated rewrites.
+broken quickstart) â€” never opinionated rewrites.
 
 ## Why it wins
 
-- **Grade culture works.** Lighthouse, security scorecards, Core Web Vitals —
+- **Grade culture works.** Lighthouse, security scorecards, Core Web Vitals â€”
   people optimize public numbers. A grade *is* the distribution.
 - **Every rule is a shareable insight.** "Your good-first-issues are 411 days
   stale" gets retweeted. That's free marketing per scan.
@@ -83,7 +83,7 @@ want portfolio-wide DX metrics, and companies that measure OSS program health.
 **v1:** GitHub Action, badge endpoint, `dxlint fix` PR bot, 30 rules, monorepo
 support, baseline file (`dxlint-baseline.json`) so you can ratchet.
 **v2:** org dashboard (grade every repo you own), trend lines, rule marketplace
-(community-contributed rules — *this* is how it becomes a platform), scheduled
+(community-contributed rules â€” *this* is how it becomes a platform), scheduled
 scans with rotted-issue alerts.
 
 ### Rule starters
@@ -103,29 +103,29 @@ scans with rotted-issue alerts.
 
 ```
 repo checkout (shallow, cached)
-   ├─ filesystem rules      (templates, files, licenses, CODEOWNERS)
-   ├─ git-history rules     (response times, rotted issues, PR latency)
-   ├─ GitHub API rules      (labels, discussions, security policy)
-   └─ container probes      (fresh-clone build/test — cached by lockfile hash)
-        │
-        ▼
-  engine: rule registry (WASM or TS plugins) → findings[]
-        │
-        ▼
-  reporters: terminal · JSON · markdown · badge · PR
+   â”œâ”€ filesystem rules      (templates, files, licenses, CODEOWNERS)
+   â”œâ”€ git-history rules     (response times, rotted issues, PR latency)
+   â”œâ”€ GitHub API rules      (labels, discussions, security policy)
+   â””â”€ container probes      (fresh-clone build/test â€” cached by lockfile hash)
+        â”‚
+        â–¼
+  engine: rule registry (WASM or TS plugins) â†’ findings[]
+        â”‚
+        â–¼
+  reporters: terminal Â· JSON Â· markdown Â· badge Â· PR
 ```
 
-Container probes are the expensive part — run them on `main` only and cache by
+Container probes are the expensive part â€” run them on `main` only and cache by
 lockfile hash. Everything else is <2s.
 
 ## Growth loop
 
 1. **Badge in README:** `dxlint: A+`. Instant culture, same as coverage.
 2. `dxlint scan top-1000` weekly report: "the median popular repo grades B."
-   Annual "State of Contributor Experience" report — huge link magnet.
+   Annual "State of Contributor Experience" report â€” huge link magnet.
 3. Rule marketplace: community writes rules for Go/Rust/Ruby specifics; each
    rule author promotes their own rule.
-4. Foundations adopt it as a program health metric → institutional distribution.
+4. Foundations adopt it as a program health metric â†’ institutional distribution.
 
 ## Competitors & wedge
 
@@ -163,7 +163,7 @@ lockfile hash. Everything else is <2s.
 
 ## Build & test
 
-dxlint v0 is plain Node.js: **Node ≥ 20, ESM, zero runtime dependencies** —
+dxlint v0 is plain Node.js: **Node â‰¥ 20, ESM, zero runtime dependencies** â€”
 no `npm install`, no lockfile, node builtins only.
 
 ```bash
@@ -194,66 +194,66 @@ Notes for contributors:
 
 ## v0 status
 
-Implemented (the README's "v0 (weekend)" scope, SPEC §3–§6 for the cheap
+Implemented (the README's "v0 (weekend)" scope, SPEC Â§3â€“Â§6 for the cheap
 tier):
 
-- **Rule engine** — `Rule { id, title, severity, tier, fixable, docs,
+- **Rule engine** â€” `Rule { id, title, severity, tier, fixable, docs,
   evaluate(ctx), fix?(ctx, finding) }`. Findings carry a newcomer-framed
   message, evidence, remediation, location, and a `fixable` flag. Every rule
   runs inside its own try/catch: a crashing rule is reported as a rule error
-  (and excluded from the grade denominator) — it never aborts the scan.
+  (and excluded from the grade denominator) â€” it never aborts the scan.
 - **Exactly 10 cheap-tier rules**, zero network, zero containers:
 
   | Rule | Check |
   |------|-------|
   | `community/license` | LICENSE at root + SPDX field in package.json/pyproject/Cargo.toml, consistent |
-  | `community/contributing` | exists, ≤ 12 months stale (git log → file mtime fallback), has a getting-started section |
+  | `community/contributing` | exists, â‰¤ 12 months stale (git log â†’ file mtime fallback), has a getting-started section |
   | `community/code-of-conduct` | CODE_OF_CONDUCT.md present |
   | `community/security` | SECURITY.md / .github/SECURITY.md with a private contact channel |
-  | `community/templates` | ≥ 1 issue template + a PR template |
-  | `community/codeowners` | CODEOWNERS covers ≥ 80% of top-level paths |
+  | `community/templates` | â‰¥ 1 issue template + a PR template |
+  | `community/codeowners` | CODEOWNERS covers â‰¥ 80% of top-level paths |
   | `docs/readme-quickstart` | README has install + usage snippets in fences |
   | `docs/changelog` | exists + touched in the last 90 days |
   | `build/test-command` | one documented command runs tests (scripts.test / Makefile / README) |
   | `build/lockfile` | lockfile committed for each detected ecosystem |
 
-- **Grading exactly per SPEC §5** — per-rule pass=1 / warning=.5 / fail=0;
+- **Grading exactly per SPEC Â§5** â€” per-rule pass=1 / warning=.5 / fail=0;
   severity weights error 3 / warning 2 / info 1; group weights docs .20,
   build .25, ci .20, triage .20, community .15; the letter thresholds from
   the spec. Rules that didn't run (skipped, tier not selected, rule error)
   are **excluded from the denominator** and every report shows coverage:
-  `Grade: A- (91.42) — 10/12 rules evaluated (83.3%)`. Because v0 has no
+  `Grade: A- (91.42) â€” 10/12 rules evaluated (83.3%)`. Because v0 has no
   ci/triage rules, present-group weights renormalize over the groups that
-  actually ran — a grade never silently improves because checks vanished.
-- **Reporters** — terminal (findings grouped by severity + newcomer
+  actually ran â€” a grade never silently improves because checks vanished.
+- **Reporters** â€” terminal (findings grouped by severity + newcomer
   narrative + grade + `dxlint fix` hint), `--format json` (stable schema,
   deterministic), `--format md`, and `dxlint badge` writing Shields JSON.
-- **`--format github`** — GitHub Actions workflow commands: one
+- **`--format github`** â€” GitHub Actions workflow commands: one
   `::error file=<path>,line=<line>,col=<col>,title=<ruleId>::<message>`
   annotation per finding (with GH `%%/%0D/%0A` escaping) plus a final
   `::notice::dxlint: <grade> grade, <N> findings` summary line
-- **`dxlint fix`** — dry-run by default (lists the files it *would* create
+- **`dxlint fix`** â€” dry-run by default (lists the files it *would* create
   with content previews); `--apply` creates only missing files (LICENSE stub
   with an SPDX note, SECURITY.md, CODE_OF_CONDUCT.md, issue/PR templates),
-  never edits existing prose, never deletes, and is idempotent — a second
+  never edits existing prose, never deletes, and is idempotent â€” a second
   run is a no-op. Honors `--rules`/`--tier` so it fixes exactly the selection
   `dxlint lint` would report (a `--rules` filter that matches nothing warns).
 - **`dxlint explain <rule-id>`** and **`dxlint rules [--format json]`** over
   the full catalog.
-- Exit codes: `0` pass · `1` findings at/above `--fail-on` · `2` usage.
+- Exit codes: `0` pass Â· `1` findings at/above `--fail-on` Â· `2` usage.
 
 **Deferred to v1 (documented, not silently dropped):** the api-tier
 `triage/gfi-freshness` (needs the cached GitHub API) and the container-tier
 `build/fresh-clone` (needs container probes) are declared in the catalog but
 evaluate to *skipped* with a reason, are reported under "NOT EVALUATED", and
-stay out of the grade denominator — so the default run honestly reports
+stay out of the grade denominator â€” so the default run honestly reports
 `10/12 rules evaluated` at every `--tier`. Also not in v0: `fix --pr`, `init`,
 the Action wrapper, and `dxlint-rule-*` plugin discovery.
 
-Tests: **106 passing** (`node --test test/`) — per-rule pass/fail fixture
+Tests: **106 passing** (`node --test test/`) â€” per-rule pass/fail fixture
 pairs asserting exact findings, golden grade tests (A+ / A- / coverage
 denominator cases), fix idempotence + dry-run-writes-nothing, rule-crash
-isolation, and the determinism gate (two runs → identical JSON).
+isolation, and the determinism gate (two runs â†’ identical JSON).
 
 ## Adopting dxlint in an existing repo
 
