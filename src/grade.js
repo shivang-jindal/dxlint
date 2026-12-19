@@ -46,6 +46,24 @@ export function letterFor(score) {
   return 'F';
 }
 
+/** All grade letters, best first (the order used by --min-grade). */
+export const GRADE_ORDER = Object.freeze(LETTER_THRESHOLDS.map(([letter]) => letter));
+
+/**
+ * Position of a letter in the grade order (0 = A+, larger is worse).
+ * Throws for an unknown letter so a typo'd --min-grade fails loudly.
+ */
+export function letterRank(letter) {
+  const i = GRADE_ORDER.indexOf(String(letter).toUpperCase());
+  if (i < 0) throw new Error(`unknown grade letter: ${letter} (expected one of ${GRADE_ORDER.join(', ')})`);
+  return i;
+}
+
+/** Is `letter` at least as good as `min`? (e.g. meetsMinGrade('B+', 'B') → true) */
+export function meetsMinGrade(letter, min) {
+  return letterRank(letter) <= letterRank(min);
+}
+
 /** Map an engine rule status to its SPEC §5 per-rule score (null = n/a). */
 export function scoreForStatus(status) {
   if (status === 'pass') return 1;

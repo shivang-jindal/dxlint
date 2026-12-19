@@ -229,8 +229,9 @@ tier):
   narrative + grade + `dxlint fix` hint), `--format json` (stable schema,
   deterministic), `--format md`, and `dxlint badge` writing Shields JSON.
 - **`--format github`** â€” GitHub Actions workflow commands: one
-  `::error file=<path>,line=<line>,col=<col>,title=<ruleId>::<message>`
-  annotation per finding (with GH `%%/%0D/%0A` escaping) plus a final
+  `::<level> file=<path>,line=<line>,col=<col>,title=<ruleId>::<message>`
+  annotation per finding, with the level matching the finding severity
+  (`error` / `warning` / `notice`) and GH `%%/%0D/%0A` escaping, plus a final
   `::notice::dxlint: <grade> grade, <N> findings` summary line
 - **`dxlint fix`** â€” dry-run by default (lists the files it *would* create
   with content previews); `--apply` creates only missing files (LICENSE stub
@@ -240,7 +241,9 @@ tier):
   `dxlint lint` would report (a `--rules` filter that matches nothing warns).
 - **`dxlint explain <rule-id>`** and **`dxlint rules [--format json]`** over
   the full catalog.
-- Exit codes: `0` pass Â· `1` findings at/above `--fail-on` Â· `2` usage.
+- Exit codes: `0` pass Â· `1` findings at/above `--fail-on` (or a grade below
+  `--min-grade`) Â· `2` usage. `--min-grade <letter>` gates CI on the overall
+  grade independently of `--fail-on`.
 
 **Deferred to v1 (documented, not silently dropped):** the api-tier
 `triage/gfi-freshness` (needs the cached GitHub API) and the container-tier
@@ -250,7 +253,7 @@ stay out of the grade denominator â€” so the default run honestly reports
 `10/12 rules evaluated` at every `--tier`. Also not in v0: `fix --pr`, `init`,
 the Action wrapper, and `dxlint-rule-*` plugin discovery.
 
-Tests: **106 passing** (`node --test test/`) â€” per-rule pass/fail fixture
+Tests: **113 passing** (`node --test test/`) â€” per-rule pass/fail fixture
 pairs asserting exact findings, golden grade tests (A+ / A- / coverage
 denominator cases), fix idempotence + dry-run-writes-nothing, rule-crash
 isolation, and the determinism gate (two runs â†’ identical JSON).

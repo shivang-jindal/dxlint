@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from './clock.js';
 import { createContext } from './context.js';
 import { runScan, parseRuleFilter } from './engine.js';
-import { computeGrade } from './grade.js';
+import { computeGrade, meetsMinGrade, GRADE_ORDER } from './grade.js';
 import { ALL_RULES, getRule, groupOfRule } from './rules/index.js';
 import { buildReport, renderJson } from './reporters/json.js';
 import { renderTerminal } from './reporters/terminal.js';
@@ -57,6 +57,8 @@ Options:
   --output <file>             write the report to a file instead of stdout
   --fail-on <severity>        error|warning|info|none (default: error)
   --strict                    shorthand for --fail-on warning
+  --min-grade <letter>        exit 1 when the overall grade is below this
+                              letter (A+, A, A-, B+, B, B-, C+, C, C-, D, F)
   --rules <list>              comma-separated rule ids/globs; prefix ! to exclude
                               (e.g. --rules 'community/*,!community/license')
   --tier <tier>               cheap|api|container (default: cheap)
@@ -92,6 +94,7 @@ function parseArgs(argv) {
     format: null,
     output: null,
     failOn: null,
+    minGrade: null,
     rules: null,
     tier: null,
     out: null,
@@ -102,6 +105,7 @@ function parseArgs(argv) {
     '--format': 'format',
     '--output': 'output',
     '--fail-on': 'failOn',
+    '--min-grade': 'minGrade',
     '--rules': 'rules',
     '--tier': 'tier',
     '--out': 'out',
@@ -232,6 +236,13 @@ async function runLint(args, io) {
   const format = pick(args.format, FORMATS, '--format') ?? 'terminal';
   const failOn = args.failOn ?? (args.strict ? 'warning' : 'error');
   pick(failOn, FAIL_ON, '--fail-on');
+  let minGrade = null;
+  if (args.minGrade !== null && args.minGrade !== undefined) {
+    minGrade = String(args.minGrade).trim().toUpperCase();
+    if (!GRADE_ORDER.includes(minGrade)) {
+      throw new UsageError(`invalid value for --min-grade: ${args.minGrade} (expected ${GRADE_ORDER.join('|')})`);
+    }
+  }
   const tier = pick(args.tier, TIERS, '--tier') ?? 'cheap';
   if (args.baseline && args.writeBaseline) {
     throw new UsageError('--baseline and --write-baseline are mutually exclusive');
@@ -332,6 +343,10 @@ async function runLint(args, io) {
     io.stdout.write(`dxlint: report written to ${args.output}\n`);
   } else {
     io.stdout.write(text);
+  }
+  if (minGrade && !meetsMinGrade(grade.letter, minGrade)) {
+    io.stderr.write(`dxlint: grade ${grade.letter} is below --min-grade ${minGrade}\n`);
+    return 1;
   }
   return exitCodeFor(scan.findings, failOn);
 }

@@ -99,6 +99,20 @@ describe('lint exits and output', () => {
     assert.equal(run(['lint', ALL_PASS, '--strict']).status, 0);
   });
 
+  test('--min-grade gates on the overall grade, independent of --fail-on', () => {
+    // mixed fixture grades A- (91.42)
+    const below = run(['lint', MIXED, '--fail-on', 'none', '--min-grade', 'A']);
+    assert.equal(below.status, 1);
+    assert.match(below.stderr, /grade A- is below --min-grade A/);
+    assert.equal(run(['lint', MIXED, '--fail-on', 'none', '--min-grade', 'B']).status, 0);
+    assert.equal(run(['lint', ALL_PASS, '--min-grade', 'A+']).status, 0);
+    // lowercase input is accepted; a typo is a usage error
+    assert.equal(run(['lint', MIXED, '--fail-on', 'none', '--min-grade', 'b']).status, 0);
+    const bad = run(['lint', MIXED, '--min-grade', 'Z']);
+    assert.equal(bad.status, 2);
+    assert.match(bad.stderr, /invalid value for --min-grade/);
+  });
+
   test('--format json emits the stable schema; two runs are identical', () => {
     const a = run(['lint', MIXED, '--format', 'json']);
     const b = run(['lint', MIXED, '--format', 'json']);

@@ -96,7 +96,8 @@ test('github annotations for a fixture repo match the JSON findings exactly', as
     const file = f.location?.path ?? report.target;
     const line = Number.isFinite(f.location?.line) ? f.location.line : 1;
     const col = Number.isFinite(f.location?.col) ? f.location.col : 1;
-    assert.equal(lines[i], `::error file=${file},line=${line},col=${col},title=${f.ruleId}::${f.message}`);
+    const cmd = { error: 'error', warning: 'warning', info: 'notice' }[f.severity] ?? 'warning';
+    assert.equal(lines[i], `::${cmd} file=${file},line=${line},col=${col},title=${f.ruleId}::${f.message}`);
   });
   assert.equal(
     lines[lines.length - 1],
@@ -115,4 +116,19 @@ test('default format output is unchanged (byte-identical to --format terminal)',
   assert.equal(defaultCode, terminalCode);
   assert.equal(defaultRun.out.stdout, terminalRun.out.stdout);
   assert.doesNotMatch(defaultRun.out.stdout, /^::/m, 'default output stays free of workflow commands');
+});
+
+test('github format maps each severity to its own annotation level', () => {
+  const out = renderGithub({
+    target: '.',
+    grade: { letter: 'C', score: 70 },
+    findings: [
+      { ruleId: 'a/b', severity: 'warning', message: 'w' },
+      { ruleId: 'a/b', severity: 'info', message: 'i' },
+      { ruleId: 'a/b', severity: 'error', message: 'e' },
+    ],
+  });
+  assert.match(out, /^::warning file=\./m);
+  assert.match(out, /^::notice file=\./m);
+  assert.match(out, /^::error file=\./m);
 });

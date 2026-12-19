@@ -4,7 +4,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { stageFixture, scanAll, gradeOf } from './helpers.js';
-import { computeGrade, letterFor, scoreForStatus, severityWeight } from '../src/grade.js';
+import { computeGrade, letterFor, scoreForStatus, severityWeight, letterRank, meetsMinGrade, GRADE_ORDER } from '../src/grade.js';
 import { parseRuleFilter } from '../src/engine.js';
 
 function groupById(grade, id) {
@@ -172,5 +172,22 @@ describe('golden fixtures', () => {
     const scan = await scanAll(root, { ruleFilter: filter });
     assert.ok(!scan.results.some((r) => r.id === 'community/license'));
     assert.equal(scan.results.length, 5);
+  });
+});
+
+describe('grade gates', () => {
+  test('letterRank follows the documented order, best first', () => {
+    assert.equal(GRADE_ORDER[0], 'A+');
+    assert.equal(GRADE_ORDER.at(-1), 'F');
+    assert.ok(letterRank('A') < letterRank('B'));
+    assert.ok(letterRank('C-') < letterRank('D'));
+    assert.throws(() => letterRank('Z'), /unknown grade letter/);
+  });
+
+  test('meetsMinGrade accepts equal or better, case-insensitively', () => {
+    assert.equal(meetsMinGrade('A-', 'B'), true);
+    assert.equal(meetsMinGrade('B', 'B'), true);
+    assert.equal(meetsMinGrade('b', 'B+'), false);
+    assert.equal(meetsMinGrade('F', 'D'), false);
   });
 });
