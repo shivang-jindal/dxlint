@@ -4,6 +4,8 @@ All notable changes to `dxlint` are documented here. Format: Keep a Changelog; v
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - `--min-grade <letter>`: gate CI on the overall grade (`A+` … `F`), independent of `--fail-on`. Exits 1 with `grade A- is below --min-grade A` on stderr, accepts lowercase input, and rejects a typo'd letter as a usage error. Backed by `letterRank()` / `meetsMinGrade()` in `grade.js`.
